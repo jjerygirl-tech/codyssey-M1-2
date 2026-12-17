@@ -1,0 +1,80 @@
+# GitHub Pages 배포 — main 에 push 하면 테스트 → 빌드 → 배포.
+# Supabase 값은 저장소 Settings → Secrets and variables → Actions 의 Repository secrets 에서 주입한다.
+# (Settings → Pages → Source 를 「GitHub Actions」로 바꿔야 배포가 된다)
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 기본 권한은 읽기만. 배포 권한(pages·id-token)은 deploy 잡에만 준다 —
+# npm ci·테스트·빌드 스크립트가 배포 토큰을 만질 수 없게.
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # 설정 누락 = 배포 기능 일부 불능 = 불합격 → 빌드 전에 멈춘다(vite.config.js 도 한 번 더 막는다)
+      - name: Check deploy secrets
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          missing=0
+          for name in VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error title=Secret 누락::$name 값이 비어 있습니다. Settings → Secrets and variables → Actions 에 등록하세요."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # 의존성 설치·테스트에는 Supabase 값을 주지 않는다(필요 없는 곳에 비밀을 넘기지 않기)
+      - run: npm ci
+      - run: npm test
+
+      - name: Build
+        env:
+          VITE_DATA_BACKEND: supabase
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run build
+
+      # 번들에 Supabase 주소가 실제로 들어갔는지 확인(주입 실패를 배포 전에 잡는다)
+      - name: Verify env was baked into bundle
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+        run: grep -rqF "$VITE_SUPABASE_URL" dist/assets || { echo "::error::dist 에 VITE_SUPABASE_URL 이 없습니다"; exit 1; }
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

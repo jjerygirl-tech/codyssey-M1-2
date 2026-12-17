@@ -27,7 +27,8 @@ function isProjectUrl(text) {
 }
 
 export function readConfig(env = {}) {
-  const backend = String(env.VITE_DATA_BACKEND ?? 'supabase').trim().toLowerCase() || 'supabase';
+  const defaultBackend = env.MODE === 'memory' ? 'memory' : 'supabase';
+  const backend = String(env.VITE_DATA_BACKEND ?? defaultBackend).trim().toLowerCase() || defaultBackend;
   const supabaseUrl = String(env.VITE_SUPABASE_URL ?? '').trim();
   const supabaseAnonKey = String(env.VITE_SUPABASE_ANON_KEY ?? '').trim();
   const problems = [];

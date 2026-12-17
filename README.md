@@ -33,7 +33,7 @@ npm install
 npm run dev:memory
 ```
 
-메모리 모드는 예시 데이터를 표시하며 변경 내용은 이 브라우저의 localStorage에 저장합니다.
+메모리 모드는 별도 환경변수 파일 없이 예시 데이터를 표시하며, 변경 내용은 이 브라우저의 localStorage에 저장합니다. `npm run dev:memory`로 실행하면 자동으로 메모리 저장소를 사용합니다.
 
 ## Supabase 연결
 

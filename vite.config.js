@@ -4,7 +4,7 @@ import { buildEnvProblems } from './src/lib/config.js';
 
 export default defineConfig(({ command, mode }) => {
   // loadEnv 는 .env* 파일과 process.env(=GitHub Actions secrets 주입분)를 함께 읽는다.
-  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  const env = { ...loadEnv(mode, process.cwd(), 'VITE_'), MODE: mode };
 
   if (command === 'build') {
     const problems = buildEnvProblems(env, mode);

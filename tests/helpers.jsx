@@ -3,11 +3,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../src/App.jsx';
 import { NotificationProvider } from '../src/context/NotificationContext.jsx';
 import { RepositoryProvider } from '../src/context/RepositoryContext.jsx';
-import { SEED_BOOKS } from '../src/lib/books.js';
+import { SEED_GAMES } from '../src/lib/games.js';
 import { createMemoryRepository } from '../src/lib/repository/memoryRepository.js';
 
 // 테스트용 앱: 실제 라우트 표(AppRoutes)를 MemoryRouter 로 감싸고 memory 저장소를 끼운다.
-export function renderApp(path = '/', { repository = createMemoryRepository({ seed: SEED_BOOKS }) } = {}) {
+export function renderApp(path = '/', { repository = createMemoryRepository({ seed: SEED_GAMES }) } = {}) {
   const view = render(
     <RepositoryProvider repository={repository}>
       <NotificationProvider>

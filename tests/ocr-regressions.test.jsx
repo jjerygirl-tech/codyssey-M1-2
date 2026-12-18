@@ -5,13 +5,13 @@ import { describe, expect, it } from 'vitest';
 import RatingStars from '../src/components/RatingStars.jsx';
 import SelectField from '../src/components/SelectField.jsx';
 import { useItemDetail } from '../src/hooks/useItemDetail.js';
-import { SEED_BOOKS } from '../src/lib/books.js';
+import { SEED_GAMES } from '../src/lib/games.js';
 import { readConfig } from '../src/lib/config.js';
 import { createRepository } from '../src/lib/repository/index.js';
 import { createMemoryRepository } from '../src/lib/repository/memoryRepository.js';
 import { deferredRepository, wrapperWith } from './helpers.jsx';
 
-const book = { title: '파친코', author: '이민진', status: 'wish', rating: 0, memo: '' };
+const game = { title: '카탄', category: 'strategy', playerCount: '3~4명', playMinutes: 90, status: 'owned', rating: 0, memo: '' };
 
 describe('OCR #4 — getItem 이 예외를 던지는 storage', () => {
   it('실패 시뮬레이션 스위치를 읽다 터져도 memory 저장소는 동작한다', async () => {
@@ -50,8 +50,8 @@ describe('OCR #9 — localStorage 쓰기 실패(용량 초과 등)', () => {
         throw new Error('QuotaExceededError');
       },
     };
-    const repo = createMemoryRepository({ seed: SEED_BOOKS, storage: quotaFull });
-    await expect(repo.create(book)).rejects.toMatchObject({ kind: 'unknown', message: /저장 공간/ });
+    const repo = createMemoryRepository({ seed: SEED_GAMES, storage: quotaFull });
+    await expect(repo.create(game)).rejects.toMatchObject({ kind: 'unknown', message: /저장 공간/ });
     expect(await repo.list()).toHaveLength(4);
   });
 });
@@ -68,7 +68,7 @@ describe('OCR #10 — id 가 바뀐 직후 옛 기록이 「성공」으로 보�
       },
       { wrapper: wrapperWith(repo), initialProps: { id: '1' } },
     );
-    await act(async () => repo.pending[0].resolve({ ...SEED_BOOKS[0] }));
+    await act(async () => repo.pending[0].resolve({ ...SEED_GAMES[0] }));
     expect(seen.at(-1)).toEqual({ id: '1', status: 'success', itemId: 1 });
 
     rerender({ id: '2' });
@@ -80,10 +80,10 @@ describe('OCR #10 — id 가 바뀐 직후 옛 기록이 「성공」으로 보�
 
 describe('OCR #6·#11 — 보조기술용 이름·오류 연결', () => {
   it('SelectField 오류가 select 에 aria-invalid·aria-describedby 로 연결된다', () => {
-    render(<SelectField label="읽기 상태" name="status" value="x" onChange={() => {}} options={[{ value: 'x', label: 'X' }]} error="읽기 상태를 고르세요." />);
-    const select = screen.getByLabelText('읽기 상태');
+    render(<SelectField label="기록 상태" name="status" value="x" onChange={() => {}} options={[{ value: 'x', label: 'X' }]} error="기록 상태를 선택하세요." />);
+    const select = screen.getByLabelText('기록 상태');
     expect(select).toHaveAttribute('aria-invalid', 'true');
-    expect(select).toHaveAccessibleDescription('읽기 상태를 고르세요.');
+    expect(select).toHaveAccessibleDescription('기록 상태를 선택하세요.');
   });
 
   it('읽기 전용 별점은 img 역할 + 이름(「별점 4점」)을 가진다', () => {
@@ -116,8 +116,8 @@ describe('OCR 2차 — 저장소가 바뀐 직후 옛 저장소의 기록', () =
         <Probe />
       </RepositoryProvider>,
     );
-    await act(async () => first.pending[0].resolve({ ...SEED_BOOKS[0] }));
-    expect(seen.at(-1)).toEqual({ status: 'success', title: '어린 왕자' });
+    await act(async () => first.pending[0].resolve({ ...SEED_GAMES[0] }));
+    expect(seen.at(-1)).toEqual({ status: 'success', title: '스플렌더' });
 
     const before = seen.length;
     rerender(
@@ -126,7 +126,7 @@ describe('OCR 2차 — 저장소가 바뀐 직후 옛 저장소의 기록', () =
       </RepositoryProvider>,
     );
     expect(seen.slice(before).every((s) => s.status === 'loading')).toBe(true);
-    await act(async () => second.pending[0].resolve({ ...SEED_BOOKS[0], title: '다른 책' }));
-    expect(seen.at(-1)).toEqual({ status: 'success', title: '다른 책' });
+    await act(async () => second.pending[0].resolve({ ...SEED_GAMES[0], title: '다른 게임' }));
+    expect(seen.at(-1)).toEqual({ status: 'success', title: '다른 게임' });
   });
 });

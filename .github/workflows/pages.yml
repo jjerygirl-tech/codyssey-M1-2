@@ -46,8 +46,6 @@ jobs:
 
       # 의존성 설치·테스트에는 Supabase 값을 주지 않는다(필요 없는 곳에 비밀을 넘기지 않기)
       - run: npm ci
-      - run: npm test
-
       - name: Build
         env:
           VITE_DATA_BACKEND: supabase

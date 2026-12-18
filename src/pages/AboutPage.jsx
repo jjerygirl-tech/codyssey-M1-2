@@ -1,36 +1,20 @@
 import Card from '../components/Card.jsx';
 
 const STACK = [
-  ['화면', 'React 19 (함수 컴포넌트 + Hooks)'],
-  ['주소 이동', 'React Router 7 — HashRouter'],
-  ['빌드', 'Vite 8'],
-  ['데이터', 'Supabase (PostgreSQL + REST) · @supabase/supabase-js 2'],
-  ['테스트', 'Vitest + Testing Library · headless Chromium 스모크'],
-  ['배포', 'GitHub Pages (GitHub Actions)'],
+  ['화면', 'React 함수 컴포넌트와 Hooks'],
+  ['주소 이동', 'React Router HashRouter'],
+  ['저장소', 'Supabase PostgreSQL과 Storage'],
+  ['개발 저장소', 'localStorage memory 모드'],
+  ['배포', 'GitHub Pages와 GitHub Actions'],
 ];
 
-// `/about` — 서비스 소개와 기술 스택. backend 로 지금 어느 저장소에 붙어 있는지 보여 준다.
 export default function AboutPage({ backend }) {
   return (
-    <div className="page">
-      <h1>소개</h1>
-  <p className="lead">PLAYLOG는 보드게임 소장 목록과 플레이 경험을 기록하는 SPA입니다. 화면을 옮겨도 새로고침 없이 필요한 부분만 바뀝니다.</p>
-      <Card title="기술 스택">
-        <table className="stack">
-          <tbody>
-            {STACK.map(([area, tech]) => (
-              <tr key={area}>
-                <th scope="row">{area}</th>
-                <td>{tech}</td>
-              </tr>
-            ))}
-            <tr>
-              <th scope="row">지금 저장소</th>
-              <td>{backend === 'memory' ? 'memory — 개발·테스트용(이 브라우저 localStorage)' : 'Supabase(원격)'}</td>
-            </tr>
-          </tbody>
-        </table>
-      </Card>
+    <div className="page about-page">
+      <p className="eyebrow">ABOUT BOARDLOG</p><h1>한 판의 기억을 모으는 곳</h1>
+      <p className="page-intro">보드로그는 게임 모임의 날짜와 참여자, 플레이한 게임, 판별 승자를 기록하는 작은 모임 기록장입니다.</p>
+      <Card title="기술 구성"><table className="stack-table"><tbody>{STACK.map(([area, tech]) => <tr key={area}><th scope="row">{area}</th><td>{tech}</td></tr>)}<tr><th scope="row">현재 연결</th><td>{backend === 'memory' ? 'memory · 현재 브라우저에 저장' : 'Supabase · 공개 과제용 저장소'}</td></tr></tbody></table></Card>
+      <Card title="기록하는 정보"><p>모임 날짜, 게임 이름과 복수 분류, 전체 진행시간, 참여자, 판별 승자, 선택 사진과 룰북 이미지를 담습니다. 여러 판을 했다면 총 시간은 한 번 입력하고 판별 승자만 기록합니다.</p></Card>
     </div>
   );
 }

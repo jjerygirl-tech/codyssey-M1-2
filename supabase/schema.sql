@@ -1,43 +1,72 @@
--- PLAYLOG 보드게임 기록장: Supabase 테이블과 과제용 공개 정책
--- Supabase SQL Editor에서 실행하세요.
-create table if not exists public.games (
-  id bigint generated always as identity primary key,
+-- Boardlog tables and public assignment policies.
+-- Run in the Supabase SQL Editor. Existing `games` data is left untouched.
+
+create table if not exists public.boardlog_members (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(btrim(name)) between 1 and 40),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.boardlog_sessions (
+  id uuid primary key default gen_random_uuid(),
+  played_on date not null check (played_on <= current_date),
   title text not null check (char_length(btrim(title)) between 1 and 80),
-  category text not null check (category in ('strategy','party','cooperative','deduction','abstract','card','other')),
-  player_count text not null check (char_length(btrim(player_count)) between 1 and 30),
-  play_minutes integer not null check (play_minutes between 1 and 999),
-  status text not null default 'owned' check (status in ('owned','wishlist','played')),
-  rating smallint not null default 0 check (rating between 0 and 5),
+  mechanisms text[] not null check (cardinality(mechanisms) > 0),
+  duration_minutes smallint not null check (duration_minutes between 1 and 999),
+  participants jsonb not null default '[]'::jsonb check (jsonb_typeof(participants) = 'array' and jsonb_array_length(participants) > 0),
+  rounds jsonb not null default '[]'::jsonb check (jsonb_typeof(rounds) = 'array' and jsonb_array_length(rounds) > 0),
   memo text not null default '' check (char_length(memo) <= 1000),
+  play_photo_paths text[] not null default '{}',
+  rulebook_paths text[] not null default '{}',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
-create or replace function public.games_touch_updated_at()
+create or replace function public.boardlog_touch_updated_at()
 returns trigger language plpgsql as $$
-begin new.updated_at := now(); return new; end;
+begin
+  new.updated_at := now();
+  return new;
+end;
 $$;
-drop trigger if exists games_touch_updated_at on public.games;
-create trigger games_touch_updated_at before update on public.games
-for each row execute function public.games_touch_updated_at();
+drop trigger if exists boardlog_sessions_touch_updated_at on public.boardlog_sessions;
+create trigger boardlog_sessions_touch_updated_at before update on public.boardlog_sessions
+for each row execute function public.boardlog_touch_updated_at();
 
-alter table public.games enable row level security;
-drop policy if exists "games anon select" on public.games;
-drop policy if exists "games anon insert" on public.games;
-drop policy if exists "games anon update" on public.games;
-drop policy if exists "games anon delete" on public.games;
-create policy "games anon select" on public.games for select to anon, authenticated using (true);
-create policy "games anon insert" on public.games for insert to anon, authenticated with check (true);
-create policy "games anon update" on public.games for update to anon, authenticated using (true) with check (true);
-create policy "games anon delete" on public.games for delete to anon, authenticated using (true);
-grant select, insert, update, delete on public.games to anon, authenticated;
+insert into public.boardlog_members (id, name) values
+  ('00000000-0000-4000-8000-000000000001', '주연'),
+  ('00000000-0000-4000-8000-000000000002', '선미'),
+  ('00000000-0000-4000-8000-000000000003', '지영'),
+  ('00000000-0000-4000-8000-000000000004', '지혜')
+on conflict (id) do nothing;
 
-insert into public.games (title, category, player_count, play_minutes, status, rating, memo)
-select seed.title, seed.category, seed.player_count, seed.play_minutes, seed.status, seed.rating, seed.memo
-from (values
-  ('스플렌더','strategy','2–4명',30,'owned',5,'보석 토큰을 모아 개발 카드를 사는 전략 게임.'),
-  ('아줄','abstract','2–4명',45,'played',4,'타일을 고르고 패턴을 완성하는 재미가 좋아요.'),
-  ('더 크루','cooperative','2–5명',20,'wishlist',0,'친구들과 협력해 미션을 해결하고 싶어요.'),
-  ('코드네임','party','4명 이상',15,'owned',4,'모임에서 가볍게 즐기기 좋은 추리 게임.')
-) as seed(title, category, player_count, play_minutes, status, rating, memo)
-where not exists (select 1 from public.games);
+alter table public.boardlog_members enable row level security;
+alter table public.boardlog_sessions enable row level security;
+drop policy if exists "boardlog members public read" on public.boardlog_members;
+drop policy if exists "boardlog members public insert" on public.boardlog_members;
+drop policy if exists "boardlog sessions public read" on public.boardlog_sessions;
+drop policy if exists "boardlog sessions public insert" on public.boardlog_sessions;
+drop policy if exists "boardlog sessions public update" on public.boardlog_sessions;
+drop policy if exists "boardlog sessions public delete" on public.boardlog_sessions;
+create policy "boardlog members public read" on public.boardlog_members for select to anon, authenticated using (true);
+create policy "boardlog members public insert" on public.boardlog_members for insert to anon, authenticated with check (true);
+create policy "boardlog sessions public read" on public.boardlog_sessions for select to anon, authenticated using (true);
+create policy "boardlog sessions public insert" on public.boardlog_sessions for insert to anon, authenticated with check (true);
+create policy "boardlog sessions public update" on public.boardlog_sessions for update to anon, authenticated using (true) with check (true);
+create policy "boardlog sessions public delete" on public.boardlog_sessions for delete to anon, authenticated using (true);
+grant select, insert on public.boardlog_members to anon, authenticated;
+grant select, insert, update, delete on public.boardlog_sessions to anon, authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('boardlog-images', 'boardlog-images', true, 12582912, array['image/webp', 'image/png', 'image/jpeg'])
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "boardlog images public read" on storage.objects;
+drop policy if exists "boardlog images public upload" on storage.objects;
+drop policy if exists "boardlog images public update" on storage.objects;
+drop policy if exists "boardlog images public delete" on storage.objects;
+create policy "boardlog images public read" on storage.objects for select to anon, authenticated using (bucket_id = 'boardlog-images');
+create policy "boardlog images public upload" on storage.objects for insert to anon, authenticated with check (bucket_id = 'boardlog-images');
+create policy "boardlog images public update" on storage.objects for update to anon, authenticated using (bucket_id = 'boardlog-images') with check (bucket_id = 'boardlog-images');
+create policy "boardlog images public delete" on storage.objects for delete to anon, authenticated using (bucket_id = 'boardlog-images');

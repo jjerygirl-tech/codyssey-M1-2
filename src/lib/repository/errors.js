@@ -24,7 +24,7 @@ export function fromSupabaseError(error, status) {
     return new RepositoryError('not_found', '해당 기록을 찾을 수 없습니다.', { cause: error });
   }
   if (code === 'PGRST205' || code === '42P01') {
-    return new RepositoryError('unknown', 'games 테이블이 없습니다. supabase/schema.sql 을 실행했는지 확인하세요.', { cause: error });
+    return new RepositoryError('unknown', '보드로그 테이블이 없습니다. supabase/schema.sql 을 실행했는지 확인하세요.', { cause: error });
   }
   if (!status || /Failed to fetch|NetworkError|fetch failed|ECONN|ENOTFOUND/i.test(text)) {
     return new RepositoryError('network', '네트워크 오류로 서버에 닿지 못했습니다.', { cause: error });

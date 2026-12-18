@@ -1,21 +1,32 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AsyncView from '../components/AsyncView.jsx';
-import GameList from '../components/GameList.jsx';
 import EmptyState from '../components/EmptyState.jsx';
-import FilterBar from '../components/FilterBar.jsx';
-import { useItems } from '../hooks/useItems.js';
+import SessionGroups from '../components/SessionGroups.jsx';
+import { useMembers } from '../hooks/useMembers.js';
+import { useSessions } from '../hooks/useSessions.js';
 
 export default function GameListPage() {
-  const { items, status, error, reload } = useItems(); const [statusFilter, setStatusFilter] = useState('all'); const [query, setQuery] = useState('');
-  const visible = useMemo(() => { const q = query.trim().toLowerCase(); return items.filter((game) => (statusFilter === 'all' || game.status === statusFilter) && (!q || game.title.toLowerCase().includes(q) || game.category.toLowerCase().includes(q))); }, [items, statusFilter, query]);
-  const counts = useMemo(() => { const result = { all: items.length }; for (const game of items) result[game.status] = (result[game.status] ?? 0) + 1; return result; }, [items]);
-  const resetFilters = useCallback(() => { setStatusFilter('all'); setQuery(''); }, []);
-  return <div className="page"><div className="page-head"><div><p className="eyebrow">YOUR COLLECTION</p><h1>보드게임 기록</h1></div><Link className="btn btn-primary btn-md" to="/items/new">+ 기록 추가</Link></div>
-    <AsyncView status={status} error={error} onRetry={reload} isEmpty={items.length === 0} loadingMessage="기록 목록을 불러오는 중이에요." emptyAction={<Link className="btn btn-primary btn-md" to="/items/new">첫 기록 남기기</Link>}>
-      <FilterBar status={statusFilter} query={query} onStatusChange={setStatusFilter} onQueryChange={setQuery} counts={counts} />
-      <p className="result-count" aria-live="polite">{visible.length}개 기록</p>
-      {visible.length === 0 ? <EmptyState icon="⌕" message="조건에 맞는 기록이 없어요." action={<button type="button" className="btn btn-secondary btn-md" onClick={resetFilters}>필터 초기화</button>} /> : <GameList games={visible} />}
-    </AsyncView>
-  </div>;
+  const sessions = useSessions();
+  const members = useMembers();
+  const [query, setQuery] = useState('');
+  const visible = useMemo(() => {
+    const value = query.trim().toLocaleLowerCase('ko-KR');
+    return sessions.sessions.filter((session) => !value || session.title.toLocaleLowerCase('ko-KR').includes(value));
+  }, [sessions.sessions, query]);
+  const loading = sessions.status === 'loading' || members.status === 'loading';
+  const error = sessions.error ?? members.error;
+  function retry() { sessions.reload(); members.reload(); }
+
+  return (
+    <div className="page list-page">
+      <div className="page-title-row"><div><p className="eyebrow">ALL THE GOOD TIMES</p><h1>모임 기록</h1><p className="page-intro">날짜별로 모아둔 게임 기록을 살펴보세요.</p></div><Link className="btn btn-primary" to="/records/new">＋ 기록 추가</Link></div>
+      <div className="search-row"><label className="search-box"><span aria-hidden="true">⌕</span><span className="sr-only">게임 이름 검색</span><input type="search" placeholder="게임 이름으로 검색" value={query} onChange={(event) => setQuery(event.target.value)} /></label><p className="result-count" aria-live="polite">{visible.length}개 기록</p></div>
+      <AsyncView status={loading ? 'loading' : error ? 'error' : 'success'} error={error} onRetry={retry} loadingMessage="모임 기록을 불러오는 중이에요.">
+        {!sessions.sessions.length ? <EmptyState icon="🎲" message="아직 모임 기록이 없어요." action={<Link className="btn btn-secondary" to="/records/new">첫 기록 만들기</Link>} />
+          : visible.length ? <SessionGroups sessions={visible} members={members.members} openLatest />
+            : <EmptyState icon="⌕" message="해당 게임 이름의 기록을 찾지 못했어요." action={<button className="btn btn-secondary" type="button" onClick={() => setQuery('')}>검색 지우기</button>} />}
+      </AsyncView>
+    </div>
+  );
 }

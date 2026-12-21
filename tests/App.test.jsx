@@ -25,6 +25,15 @@ describe('Boardlog routes and record flow', () => {
     expect((await repository.list()).map(({ title }) => title)).toEqual(['Splendor']);
   });
 
+  it('renders saved sessions in date groups without a date-format error', async () => {
+    const repository = createMemoryRepository();
+    await repository.create(validSession({ playedOn: '2026-12-20' }));
+    renderApp('/records', { repository });
+
+    expect(await screen.findByText('2026년 12월 20일 일')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Splendor/ })).toBeInTheDocument();
+  });
+
   it('edits and deletes a session through the routed screens', async () => {
     const user = userEvent.setup();
     const repository = createMemoryRepository();

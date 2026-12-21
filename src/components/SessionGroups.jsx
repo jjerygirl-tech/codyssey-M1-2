@@ -3,7 +3,12 @@ import { groupSessionsByDate } from '../lib/sessions.js';
 import SessionCard from './SessionCard.jsx';
 
 function formatDate(value) {
-  return new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', weekday: 'short' }).format(new Date(`${value}T00:00:00`));
+  return new Intl.DateTimeFormat('ko-KR', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    weekday: 'short',
+  }).format(new Date(`${value}T00:00:00`));
 }
 
 export default function SessionGroups({ sessions, members, openLatest = true, limitGroups = Infinity }) {

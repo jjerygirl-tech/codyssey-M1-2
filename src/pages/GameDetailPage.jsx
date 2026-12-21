@@ -14,7 +14,12 @@ import { useNotifications } from '../context/NotificationContext.jsx';
 import { useRepository } from '../context/RepositoryContext.jsx';
 
 function formatDate(value) {
-  return new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', weekday: 'long' }).format(new Date(`${value}T00:00:00`));
+  return new Intl.DateTimeFormat('ko-KR', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    weekday: 'long',
+  }).format(new Date(`${value}T00:00:00`));
 }
 
 export default function GameDetailPage() {

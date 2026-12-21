@@ -48,6 +48,8 @@ GitHub Pages의 새로고침에서도 경로가 유지되도록 `HashRouter`를 
 - `src/context/`: 저장소와 알림 상태를 앱 화면에 공유
 - `supabase/schema.sql`: Supabase 테이블, Storage 버킷, 과제용 공개 정책
 
+재사용 컴포넌트는 8개 이상입니다. 예를 들어 `AsyncView`는 공통 요청 상태, `SessionForm`은 기록 입력, `ParticipantsPicker`는 참여자 선택, `RoundsEditor`는 판별 승자 입력, `ImageUploadField`와 `ImageGallery`는 이미지 입력과 표시를 맡습니다.
+
 화면의 이벤트가 hook의 state를 바꾸면 React가 다시 렌더링합니다. 저장 요청은 `repository` 인터페이스를 거쳐 Supabase 또는 브라우저 메모리 저장소에 전달됩니다.
 
 ## 5. 실행 방법
@@ -93,7 +95,7 @@ props는 부모가 자식에게 전달하는 값과 동작입니다. state는 �
 
 ### `useEffect` 의존성 배열
 
-목록·상세 hook은 저장소, 기록 ID 또는 다시 불러오기 키가 바뀔 때 요청을 시작합니다. 의존성 배열은 어떤 값의 변경이 effect 재실행을 일으키는지 선언합니다. effect 정리 단계에서는 이전 요청 응답이 늦게 도착해 최신 화면을 덮어쓰지 않게 처리합니다.
+목록 hook인 `useSessions`는 `[repository, reloadKey]`, 상세 hook인 `useSessionDetail`은 `[repository, id, reloadKey]`를 의존성으로 둡니다. 저장소나 ID가 바뀌면 새 요청을 하고, `reloadKey`가 바뀌면 다시 불러옵니다. effect 정리 함수의 `ignore` 플래그가 이전 요청의 늦은 응답을 막아 현재 화면의 state를 덮어쓰지 않게 합니다.
 
 ### 비동기 요청의 상태
 
@@ -101,9 +103,9 @@ props는 부모가 자식에게 전달하는 값과 동작입니다. state는 �
 
 ### 상태 변경에 따른 렌더링 예시
 
-1. 분류 버튼을 누르면 선택 분류 state가 바뀌고 선택 표시가 다시 렌더링됩니다.
-2. 참여자를 바꾸면 참여자 목록과 승자 선택 목록이 함께 갱신됩니다.
-3. 기록 저장이 시작되면 제출 state가 켜져 진행 중 표시가 나타나고, 성공하면 상세 화면으로 이동합니다.
+1. `MechanismPicker`에서 분류를 누르면 `useSessionForm.toggleMechanism`이 `mechanisms` state를 바꾸고 체크 표시와 검증 메시지가 갱신됩니다.
+2. `ParticipantsPicker`에서 참여자를 바꾸면 `setParticipants`가 참여자와 판별 승자 state를 함께 갱신합니다. 참여 해제된 사람은 모든 판의 승자 선택에서 제거됩니다.
+3. 저장 버튼을 누르면 `useAsyncAction`의 pending state가 켜져 버튼이 비활성화됩니다. 저장 성공 뒤에는 상세 경로로 이동하고, 실패하면 오류 메시지가 표시됩니다.
 
 ### 라우팅부터 화면 갱신까지
 
@@ -116,6 +118,7 @@ Supabase는 PostgreSQL 데이터베이스와 이미지 Storage를 함께 제공�
 ## 8. 빌드 확인
 
 ```bash
+npm test            # 화면 경로, 검증, 저장소 CRUD 회귀 확인
 npm run build:memory
 npm run build
 npm run preview

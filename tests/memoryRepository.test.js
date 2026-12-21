@@ -1,53 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { SEED_GAMES } from '../src/lib/games.js';
 import { createMemoryRepository } from '../src/lib/repository/memoryRepository.js';
+import { DEFAULT_MEMBERS } from '../src/lib/sessions.js';
+import { createTestStorage, validSession } from './helpers.jsx';
 
-const input = { title: '카탄', category: 'strategy', playerCount: '3~4명', playMinutes: 90, status: 'owned', rating: 0, memo: '' };
-const fixedNow = () => new Date('2026-10-21T00:00:00.000Z');
+describe('memory repository', () => {
+  it('persists create, update, and delete operations across repository instances', async () => {
+    const storage = createTestStorage();
+    const first = createMemoryRepository({ storage });
+    const created = await first.create(validSession());
+    expect(await first.get(created.id)).toMatchObject({ title: 'Splendor' });
 
-describe('memoryRepository', () => {
-  it('목록을 최신 생성 순으로 돌려주고 id 조회를 지원한다', async () => {
-    const repo = createMemoryRepository({ seed: SEED_GAMES });
-    expect((await repo.list()).map((game) => game.title)).toEqual(['코드네임', '더 크루', '아줄', '스플렌더']);
-    expect((await repo.get('2')).title).toBe('아줄');
-    expect(await repo.get(2)).toMatchObject({ id: 2 });
+    await first.update(created.id, validSession({ title: 'Azul' }));
+    const reopened = createMemoryRepository({ storage });
+    expect((await reopened.list()).map(({ title }) => title)).toEqual(['Azul']);
+
+    await reopened.remove(created.id);
+    expect(await reopened.list()).toEqual([]);
   });
-  it('없는 id 는 null', async () => {
-    const repo = createMemoryRepository({ seed: SEED_GAMES });
-    expect(await repo.get(999)).toBeNull();
-    expect(await repo.get('abc')).toBeNull();
+
+  it('starts with the four default members and accepts duplicate names separately', async () => {
+    const repository = createMemoryRepository();
+    const members = await repository.listMembers();
+    expect(members.map(({ id }) => id)).toEqual(DEFAULT_MEMBERS.map(({ id }) => id));
+
+    const added = await repository.addMember(DEFAULT_MEMBERS[0].name);
+    expect(added.name).toBe(DEFAULT_MEMBERS[0].name);
+    expect(added.id).not.toBe(DEFAULT_MEMBERS[0].id);
+    expect(await repository.listMembers()).toHaveLength(5);
   });
-  it('등록·수정·삭제를 처리한다', async () => {
-    const repo = createMemoryRepository({ seed: SEED_GAMES, now: fixedNow });
-    const created = await repo.create(input);
-    expect(created).toMatchObject({ id: 5, title: '카탄', createdAt: '2026-10-21T00:00:00.000Z' });
-    const updated = await repo.update(5, { ...input, status: 'played', rating: 5 });
-    expect(updated).toMatchObject({ id: 5, status: 'played', rating: 5 });
-    await repo.remove(5);
-    expect(await repo.get(5)).toBeNull();
-    expect(await repo.list()).toHaveLength(4);
-  });
-  it('잘못된 값은 저장하지 않는다', async () => {
-    const repo = createMemoryRepository({ seed: SEED_GAMES });
-    await expect(repo.create({ ...input, title: '' })).rejects.toMatchObject({ kind: 'validation', message: '게임 이름을 입력하세요.' });
-    expect(await repo.list()).toHaveLength(4);
-  });
-  it('없는 기록 수정·삭제는 not_found', async () => {
-    const repo = createMemoryRepository({ seed: SEED_GAMES });
-    await expect(repo.update(99, input)).rejects.toMatchObject({ kind: 'not_found' });
-    await expect(repo.remove(99)).rejects.toMatchObject({ kind: 'not_found' });
-  });
-  it('localStorage 에 저장하고 깨진 값은 seed 로 복구한다', async () => {
-    const repo = createMemoryRepository({ seed: SEED_GAMES, storage: window.localStorage });
-    await repo.create(input);
-    const again = createMemoryRepository({ seed: SEED_GAMES, storage: window.localStorage });
-    expect((await again.list()).map((game) => game.title)).toContain('카탄');
-    window.localStorage.setItem('playlog.games', '{깨짐');
-    const recovered = createMemoryRepository({ seed: SEED_GAMES, storage: window.localStorage });
-    expect(await recovered.list()).toHaveLength(4);
-  });
-  it('서버 요청 실패를 network 오류로 돌린다', async () => {
-    const repo = createMemoryRepository({ seed: SEED_GAMES, shouldFail: (op) => op === 'list' });
-    await expect(repo.list()).rejects.toMatchObject({ kind: 'network' });
+
+  it('rejects invalid records and missing update targets', async () => {
+    const repository = createMemoryRepository();
+    await expect(repository.create(validSession({ mechanisms: [] }))).rejects.toMatchObject({ kind: 'validation' });
+    await expect(repository.update('missing', validSession())).rejects.toMatchObject({ kind: 'not_found' });
+    await expect(repository.remove('missing')).rejects.toMatchObject({ kind: 'not_found' });
   });
 });

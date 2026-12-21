@@ -38,11 +38,11 @@ export default function ParticipantsPicker({ members, selected, onChange, onAdd,
         ))}
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}
-      <form className="inline-add" onSubmit={handleAdd}>
+      <div className="inline-add" role="group" aria-label="참여자 추가">
         <label className="sr-only" htmlFor="add-participant">새 참여자 이름</label>
         <input id="add-participant" value={name} maxLength={40} placeholder="새 참여자 이름" disabled={disabled} onChange={(event) => setName(event.target.value)} />
-        <Button type="submit" variant="secondary" disabled={disabled || !name.trim()}>참여자 추가</Button>
-      </form>
+        <Button type="button" variant="secondary" disabled={disabled || !name.trim()} onClick={handleAdd}>참여자 추가</Button>
+      </div>
       {addError && <p className="field-error" role="alert">{addError}</p>}
       <p className="field-hint">추가한 참여자는 다음 기록에서도 선택할 수 있어요.</p>
     </fieldset>

@@ -3,11 +3,35 @@ import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../src/App.jsx';
 import { NotificationProvider } from '../src/context/NotificationContext.jsx';
 import { RepositoryProvider } from '../src/context/RepositoryContext.jsx';
-import { SEED_GAMES } from '../src/lib/games.js';
+import { DEFAULT_MEMBERS, localDateString } from '../src/lib/sessions.js';
 import { createMemoryRepository } from '../src/lib/repository/memoryRepository.js';
 
-// 테스트용 앱: 실제 라우트 표(AppRoutes)를 MemoryRouter 로 감싸고 memory 저장소를 끼운다.
-export function renderApp(path = '/', { repository = createMemoryRepository({ seed: SEED_GAMES }) } = {}) {
+export function createTestStorage() {
+  const values = new Map();
+  return {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: (key) => values.delete(key),
+    clear: () => values.clear(),
+  };
+}
+
+export function validSession(overrides = {}) {
+  return {
+    playedOn: localDateString(),
+    title: 'Splendor',
+    mechanisms: ['set-collection'],
+    durationMinutes: 60,
+    participants: DEFAULT_MEMBERS.map(({ id, name }) => ({ id, name })),
+    rounds: [{ id: 'round-1', roundNumber: 1, winnerIds: ['member-joo-yeon'] }],
+    memo: '',
+    playPhotos: [],
+    rulebookImages: [],
+    ...overrides,
+  };
+}
+
+export function renderApp(path = '/', { repository = createMemoryRepository() } = {}) {
   const view = render(
     <RepositoryProvider repository={repository}>
       <NotificationProvider>
@@ -18,28 +42,4 @@ export function renderApp(path = '/', { repository = createMemoryRepository({ se
     </RepositoryProvider>,
   );
   return { ...view, repository };
-}
-
-export function wrapperWith(repository) {
-  return function Wrapper({ children }) {
-    return <RepositoryProvider repository={repository}>{children}</RepositoryProvider>;
-  };
-}
-
-// 손으로 답을 정할 수 있는 저장소(응답 순서·실패를 테스트가 쥔다)
-export function deferredRepository() {
-  const pending = [];
-  const call = (op) => (...args) =>
-    new Promise((resolve, reject) => {
-      pending.push({ op, args, resolve, reject });
-    });
-  return {
-    backend: 'test',
-    pending,
-    list: call('list'),
-    get: call('get'),
-    create: call('create'),
-    update: call('update'),
-    remove: call('remove'),
-  };
 }

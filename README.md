@@ -123,3 +123,49 @@ npm run build:memory
 npm run build
 npm run preview
 ```
+
+## 9. 배포 사이트 CRUD 실측 증거
+
+2026년 12월 28일, [배포된 보드로그](https://jjerygirl-tech.github.io/codyssey-M1-2/)에서 Chrome 자동화로 실제 Supabase 연결을 확인했습니다. 브라우저 메모리 모의 데이터가 아닌 배포 사이트에서 수행했습니다.
+
+| 단계 | 실행과 확인 | 화면 증거 |
+|---|---|---|
+| 생성 | 고유한 테스트 게임 이름, 30분, 협력 분류를 입력하고 저장 | [생성 폼](docs/evidence/2026-12-28/01-create.png) |
+| 조회 | 저장된 상세 화면을 열고 새로고침해 데이터 유지 확인 | [상세 조회](docs/evidence/2026-12-28/02-read.png) |
+| 수정 | 게임 이름에 `수정`을 추가하고 저장, 새로고침 후 변경 유지 확인 | [수정 결과](docs/evidence/2026-12-28/03-update.png) |
+| 삭제 | 확인 버튼으로 테스트 기록만 삭제하고 검색 및 기존 상세 주소에서 부재 확인 | [삭제 후 검색](docs/evidence/2026-12-28/04-delete.png) |
+
+테스트 기록 `CRUD 검증 1798392791350`은 검증 뒤 삭제했습니다. 스크린샷은 실제 동작 당시의 화면이며, 삭제된 상세 주소는 다시 열 수 없습니다. 이 검증은 텍스트 필드 CRUD에 대한 것으로 이미지 업로드까지 검증한 것은 아닙니다.
+
+직접 재현하려면 Chrome이 설치된 환경에서 아래처럼 실행합니다. 이 명령은 공유 데이터베이스에 고유한 테스트 기록 한 건을 만들고 삭제합니다. 실패 시에도 삭제를 시도하며, 자동 정리에 실패하면 상세 주소를 출력합니다.
+
+```powershell
+npm ci
+$env:BASE_URL = 'https://jjerygirl-tech.github.io/codyssey-M1-2/'
+$env:SHOTS_DIR = 'docs/evidence/manual'
+npm run smoke
+```
+
+기본 주소는 로컬 메모리 모드 `http://localhost:5175/`입니다. `npm run dev:memory`로 서버를 먼저 실행한 뒤 별도 터미널에서 `npm run smoke`를 실행하세요. Chrome 경로를 자동으로 찾지 못하면 `CHROME_PATH`를 지정합니다. `SHOTS_DIR`을 지정하지 않으면 스크린샷은 저장하지 않습니다.
+
+## 10. 구현 살펴보기
+
+### 화면과 데이터의 책임
+
+| 구분 | 대표 파일 | 책임 |
+|---|---|---|
+| 경로 | `src/App.jsx` | HashRouter로 목록·상세·작성·수정·404 연결 |
+| 화면 | `src/pages/GameListPage.jsx`, `GameDetailPage.jsx` | 목록 검색과 상세 조회·삭제 구성 |
+| 폼 | `src/components/SessionForm.jsx` | 모임 정보, 참여자, 판별 결과, 이미지 입력 조합 |
+| 상태 | `src/hooks/useSessionForm.js` | 입력값·분류·참여자·승자를 state로 관리 |
+| 요청 | `src/hooks/useSessions.js`, `useSessionDetail.js`, `useMembers.js` | 목록·상세·참여자 로딩과 재조회 |
+| 저장 | `src/lib/repository/supabaseRepository.js` | Supabase와 세션 및 이미지 데이터 교환 |
+| 검증 | `src/lib/validateSession.js` | 날짜·이름·시간·분류·참여자 검사 |
+
+`SessionForm`이 참여자 목록과 저장 동작을 props로 받으면, `useSessionForm`은 사용자가 바꾸는 입력값을 state로 보관합니다. 예를 들어 `MechanismPicker`의 체크 → `toggleMechanism` → 새 `mechanisms` state → 선택 표시 갱신 순서로 동작합니다. 필수 입력이 유효하지 않으면 폼이 필드 옆에 오류를 보여 주고 저장 요청을 보내지 않습니다.
+
+`AsyncView`는 목록과 상세에서 재사용됩니다. 요청 중에는 로딩 문구, 실패 시 오류와 다시 시도, 결과가 없으면 빈 화면을 보여 줍니다. 목록의 검색 결과만 없을 때는 검색 지우기 버튼을 표시합니다. 상세 조회는 존재하지 않는 기록에 대해 별도 빈 상태를 보여 줍니다.
+
+### 저장소 선택
+
+Supabase는 SQL 테이블과 이미지 Storage를 함께 제공하므로 정적 호스팅에서 별도 API 서버 없이 공유 기록을 구현하기 편합니다. Firebase도 인증과 데이터 저장을 제공하는 대안이지만, 이 앱은 관계형 데이터와 SQL 정책을 사용하기 위해 Supabase를 선택했습니다. 로컬 메모리 모드는 설치와 화면 검증에는 편하지만 다른 브라우저와 기록을 공유하지 않습니다.
